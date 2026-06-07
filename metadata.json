@@ -1,0 +1,6 @@
+{
+  "name": "Terminal Debian",
+  "description": "A cool and elegant Debian terminal emulator with a fully functional GUI shell, beautiful GTK style window layouts, customizable themes, simulated file browser, code editor, and realistic command execution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
