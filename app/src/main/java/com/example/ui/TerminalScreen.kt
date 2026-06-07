@@ -486,7 +486,7 @@ fun GtkSidebar(
                             theme = theme,
                             onClick = {
                                 val parent = if (currentDir == "/home") "/" else currentDir.substringBeforeLast("/")
-                                onFolderClick(TerminalFile(path = parent, name = "..", parentPath = "", content = "", isDir = true))
+                                onFolderClick(TerminalFile(parent, "..", "", "", true))
                             }
                         )
                     }

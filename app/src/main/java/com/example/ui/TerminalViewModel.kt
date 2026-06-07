@@ -133,13 +133,13 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun loadSavedSettings() {
-        val themeName = repository.getSetting("theme_name") ?: "elegant_dark"
+        val themeName = withContext(Dispatchers.IO) { repository.getSetting("theme_name") } ?: "elegant_dark"
         val matchedTheme = themes.firstOrNull { it.name == themeName }
         if (matchedTheme != null) {
             _currentTheme.value = matchedTheme
         }
 
-        val pkgs = repository.getSetting("installed_packages")
+        val pkgs = withContext(Dispatchers.IO) { repository.getSetting("installed_packages") }
         if (pkgs != null) {
             val pkgSet = pkgs.split(",").filter { it.isNotEmpty() }.toSet()
             _installedPackages.value = _installedPackages.value + pkgSet
@@ -163,93 +163,83 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         // Check if welcome file exists in db
         val count = repository.allFiles.first().size
         if (count == 0) {
-            // Seed base folders
-            val folders = listOf(
-                "/",
-                "/home",
-                "/home/debian",
-                "/home/debian/secret_vault",
-                "/etc",
-                "/var",
-                "/bin"
-            )
-            folders.forEach { folderPath ->
-                val name = if (folderPath == "/") "root" else folderPath.substringAfterLast("/")
-                val parent = if (folderPath == "/") "" else if (folderPath.substringBeforeLast("/") == "") "/" else folderPath.substringBeforeLast("/")
+            withContext(Dispatchers.IO) {
+                // Seed base folders
+                val folders = listOf(
+                    "/",
+                    "/home",
+                    "/home/debian",
+                    "/home/debian/secret_vault",
+                    "/etc",
+                    "/var",
+                    "/bin"
+                )
+                folders.forEach { folderPath ->
+                    val name = if (folderPath == "/") "root" else folderPath.substringAfterLast("/")
+                    val parent = if (folderPath == "/") "" else if (folderPath.substringBeforeLast("/") == "") "/" else folderPath.substringBeforeLast("/")
+                    repository.insertFile(
+                        TerminalFile(folderPath, name, parent, "", true)
+                    )
+                }
+
+                // Seed initial files
+                val welcomeText = """
+                    =============== WELCOME TO DEBIAN LINUX ===============
+                    
+                    This is a highly polished, elegant Debian Terminal emulator
+                    simulated entirely in Kotlin and Jetpack Compose.
+                    
+                    It delivers a high-fidelity GNU/Linux shell experience
+                    wrapped in a custom-designed GTK-style visual frame!
+                    
+                    🚀 REVEAL THE MAGIC:
+                    Try typing these interactive commands:
+                      neofetch     - Show beautiful Debian system stats.
+                      theme        - Check list of gorgeous GTK terminal layouts.
+                      htop         - View animated system utilization graphs.
+                      cmatrix      - Run full-screen cascading terminal digital rain.
+                      sl           - Run the nostalgic locomotive train animation.
+                      nano <file>  - Create and edit persistent text files!
+                      python       - Open an interactive Python math REPL prompt.
+                      cowsay <text>- Run talking cowsay dialog.
+                      fortune      - Display developer quotes (try pipes like 'fortune | cowsay'!).
+                    
+                    💾 PERSISTENT FILESYSTEM:
+                    Standard shell utilities like 'ls', 'cd', 'mkdir', 'touch', 
+                    'rm', 'cat', and file redirection ('echo text > file.txt') 
+                    work perfectly and save directly to SQLite.
+                    
+                    You can also run local Android systems by prefixing:
+                      shell <cmd>  - (e.g. 'shell uname -a' or 'shell id')
+                    
+                    Enjoy your secure, stylized terminal hacking workbench!
+                    =======================================================
+                """.trimIndent()
+
+                repository.insertFile(
+                    TerminalFile("/home/debian/welcome.txt", "welcome.txt", "/home/debian", welcomeText, false)
+                )
+
                 repository.insertFile(
                     TerminalFile(
-                        path = folderPath,
-                        name = name,
-                        parentPath = parent,
-                        content = "",
-                        isDir = true
+                        "/home/debian/secret_vault/easter_egg.txt",
+                        "easter_egg.txt",
+                        "/home/debian/secret_vault",
+                        "CONGRATULATIONS! You found the hidden Debian secrets terminal. Write 'sl' for a dynamic train ride! 🚂",
+                        false
+                    )
+                )
+
+                repository.insertFile(
+                    TerminalFile(
+                        "/etc/motd",
+                        "motd",
+                        "/etc",
+                        "Debian GNU/Linux 12 (bookworm) - AI Studio Edition.\nSecure, Robust, elegant.",
+                        false
                     )
                 )
             }
-
-            // Seed initial files
-            val welcomeText = """
-                =============== WELCOME TO DEBIAN LINUX ===============
-                
-                This is a highly polished, elegant Debian Terminal emulator
-                simulated entirely in Kotlin and Jetpack Compose.
-                
-                It delivers a high-fidelity GNU/Linux shell experience
-                wrapped in a custom-designed GTK-style visual frame!
-                
-                🚀 REVEAL THE MAGIC:
-                Try typing these interactive commands:
-                  neofetch     - Show beautiful Debian system stats.
-                  theme        - Check list of gorgeous GTK terminal layouts.
-                  htop         - View animated system utilization graphs.
-                  cmatrix      - Run full-screen cascading terminal digital rain.
-                  sl           - Run the nostalgic locomotive train animation.
-                  nano <file>  - Create and edit persistent text files!
-                  python       - Open an interactive Python math REPL prompt.
-                  cowsay <text>- Run talking cowsay dialog.
-                  fortune      - Display developer quotes (try pipes like 'fortune | cowsay'!).
-                
-                💾 PERSISTENT FILESYSTEM:
-                Standard shell utilities like 'ls', 'cd', 'mkdir', 'touch', 
-                'rm', 'cat', and file redirection ('echo text > file.txt') 
-                work perfectly and save directly to SQLite.
-                
-                You can also run local Android systems by prefixing:
-                  shell <cmd>  - (e.g. 'shell uname -a' or 'shell id')
-                
-                Enjoy your secure, stylized terminal hacking workbench!
-                =======================================================
-            """.trimIndent()
-
-            repository.insertFile(
-                TerminalFile(
-                    path = "/home/debian/welcome.txt",
-                    name = "welcome.txt",
-                    parentPath = "/home/debian",
-                    content = welcomeText,
-                    isDir = false
-                )
-            )
-
-            repository.insertFile(
-                TerminalFile(
-                    path = "/home/debian/secret_vault/easter_egg.txt",
-                    name = "easter_egg.txt",
-                    parentPath = "/home/debian/secret_vault",
-                    content = "CONGRATULATIONS! You found the hidden Debian secrets terminal. Write 'sl' for a dynamic train ride! 🚂",
-                    isDir = false
-                )
-            )
-
-            repository.insertFile(
-                TerminalFile(
-                    path = "/etc/motd",
-                    name = "motd",
-                    parentPath = "/etc",
-                    content = "Debian GNU/Linux 12 (bookworm) - AI Studio Edition.\nSecure, Robust, elegant.",
-                    isDir = false
-                )
-            )
         }
         updateCurrentDirFiles()
     }
@@ -315,7 +305,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
         if (matchedTheme != null) {
             _currentTheme.value = matchedTheme
             viewModelScope.launch {
-                repository.saveSetting("theme_name", themeName)
+                withContext(Dispatchers.IO) { repository.saveSetting("theme_name", themeName) }
             }
             getActiveTab()?.lines?.add(TerminalLine("Visual Theme changed to [${matchedTheme.displayName}] successfully.", LineType.GREEN))
         }
@@ -337,7 +327,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
 
         // Add to persistent terminal command history
         viewModelScope.launch {
-            repository.addHistory(trimmed)
+            withContext(Dispatchers.IO) { repository.addHistory(trimmed) }
         }
 
         // Add command echo with custom prompt design
@@ -418,7 +408,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                 val path = args.firstOrNull() ?: "/home/debian"
                 viewModelScope.launch {
                     val targetPath = resolvePath(tab.currentDir, path)
-                    val matched = repository.getFileByPath(targetPath)
+                    val matched = withContext(Dispatchers.IO) { repository.getFileByPath(targetPath) }
                     if (matched != null && matched.isDir) {
                         tab.currentDir = targetPath
                         updateCurrentDirFiles()
@@ -439,11 +429,12 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         val absolute = resolvePath(tab.currentDir, name)
                         val parent = absolute.substringBeforeLast("/")
                         val parentPath = if (parent.isEmpty()) "/" else parent
-                        val check = repository.getFileByPath(absolute)
+                        val check = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
                         if (check != null) {
                             tab.lines.add(TerminalLine("mkdir: cannot create directory '$name': File exists", LineType.ERROR))
                         } else {
-                            repository.insertFile(TerminalFile(path = absolute, name = name, parentPath = parentPath, content = "", isDir = true))
+                            val newDir = TerminalFile(absolute, name, parentPath, "", true)
+                            withContext(Dispatchers.IO) { repository.insertFile(newDir) }
                             updateCurrentDirFiles()
                         }
                     }
@@ -458,13 +449,15 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                         val absolute = resolvePath(tab.currentDir, name)
                         val parent = absolute.substringBeforeLast("/")
                         val parentPath = if (parent.isEmpty()) "/" else parent
-                        val check = repository.getFileByPath(absolute)
+                        val check = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
                         if (check == null) {
-                            repository.insertFile(TerminalFile(path = absolute, name = name, parentPath = parentPath, content = "", isDir = false))
+                            val newFile = TerminalFile(absolute, name, parentPath, "", false)
+                            withContext(Dispatchers.IO) { repository.insertFile(newFile) }
                             updateCurrentDirFiles()
                         } else {
                             // Update timestamp
-                            repository.insertFile(check.copy(updatedAt = System.currentTimeMillis()))
+                            check.updatedAt = System.currentTimeMillis()
+                            withContext(Dispatchers.IO) { repository.insertFile(check) }
                             updateCurrentDirFiles()
                         }
                     }
@@ -477,7 +470,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                 } else {
                     viewModelScope.launch {
                         val absolute = resolvePath(tab.currentDir, name)
-                        val file = repository.getFileByPath(absolute)
+                        val file = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
                         if (file == null) {
                             tab.lines.add(TerminalLine("cat: $name: No such file or directory", LineType.ERROR))
                         } else if (file.isDir) {
@@ -498,16 +491,16 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                 } else {
                     viewModelScope.launch {
                         val absolute = resolvePath(tab.currentDir, name)
-                        val file = repository.getFileByPath(absolute)
+                        val file = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
                         if (file == null) {
                             tab.lines.add(TerminalLine("rm: cannot remove '$name': No such file or directory", LineType.ERROR))
                         } else if (file.isDir && !isForceRecursive) {
                             tab.lines.add(TerminalLine("rm: cannot remove '$name': Is a directory (use -r)", LineType.ERROR))
                         } else {
                             if (file.isDir) {
-                                repository.deleteFileAndDescendants(absolute)
+                                withContext(Dispatchers.IO) { repository.deleteFileAndDescendants(absolute) }
                             } else {
-                                repository.deleteFile(file)
+                                withContext(Dispatchers.IO) { repository.deleteFile(file) }
                             }
                             tab.lines.add(TerminalLine("Removed '$name' successfully.", LineType.YELLOW))
                             updateCurrentDirFiles()
@@ -575,7 +568,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                     if (fileArg.isNotEmpty()) {
                         viewModelScope.launch {
                             val absolute = resolvePath(tab.currentDir, fileArg)
-                            val fileObj = repository.getFileByPath(absolute)
+                            val fileObj = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
                             if (fileObj != null && !fileObj.isDir) {
                                 tab.nanoContent = fileObj.content
                             }
@@ -718,19 +711,20 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             val absolute = resolvePath(tab.currentDir, filename)
             val parent = absolute.substringBeforeLast("/")
             val parentPath = if (parent.isEmpty()) "/" else parent
-            val existing = repository.getFileByPath(absolute)
+            val existing = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
             if (existing != null) {
-                repository.insertFile(existing.copy(content = content, updatedAt = System.currentTimeMillis()))
+                existing.content = content
+                existing.updatedAt = System.currentTimeMillis()
+                withContext(Dispatchers.IO) { repository.insertFile(existing) }
             } else {
-                repository.insertFile(
-                    TerminalFile(
-                        path = absolute,
-                        name = filename.substringAfterLast("/"),
-                        parentPath = parentPath,
-                        content = content,
-                        isDir = false
-                    )
+                val newFile = TerminalFile(
+                    absolute,
+                    filename.substringAfterLast("/"),
+                    parentPath,
+                    content,
+                    false
                 )
+                withContext(Dispatchers.IO) { repository.insertFile(newFile) }
             }
             tab.lines.add(TerminalLine("[ Written ${content.length} characters to terminal file system successfully ]", LineType.GREEN))
             tab.activeMode = TabMode.SHELL
@@ -839,7 +833,7 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
                 val current = _installedPackages.value.toMutableSet()
                 current.add(pkg)
                 _installedPackages.value = current
-                repository.saveSetting("installed_packages", current.joinToString(","))
+                withContext(Dispatchers.IO) { repository.saveSetting("installed_packages", current.joinToString(",")) }
 
                 tab.lines.add(TerminalLine("Package '$pkg' successfully installed. Run it typing '$pkg' directly in prompt!", LineType.GREEN))
             }
@@ -877,21 +871,22 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
             val absolute = resolvePath(tab.currentDir, targetFile)
             val parent = absolute.substringBeforeLast("/")
             val parentPath = if (parent.isEmpty()) "/" else parent
-            val existing = repository.getFileByPath(absolute)
+            val existing = withContext(Dispatchers.IO) { repository.getFileByPath(absolute) }
 
             if (existing != null) {
                 val nextContent = if (redirectOp == ">>") existing.content + "\n" + outputContent else outputContent
-                repository.insertFile(existing.copy(content = nextContent, updatedAt = System.currentTimeMillis()))
+                existing.content = nextContent
+                existing.updatedAt = System.currentTimeMillis()
+                withContext(Dispatchers.IO) { repository.insertFile(existing) }
             } else {
-                repository.insertFile(
-                    TerminalFile(
-                        path = absolute,
-                        name = targetFile.substringAfterLast("/"),
-                        parentPath = parentPath,
-                        content = outputContent,
-                        isDir = false
-                    )
+                val newFile = TerminalFile(
+                    absolute,
+                    targetFile.substringAfterLast("/"),
+                    parentPath,
+                    outputContent,
+                    false
                 )
+                withContext(Dispatchers.IO) { repository.insertFile(newFile) }
             }
             tab.lines.add(TerminalLine("Content redirected to '$targetFile' successfully.", LineType.GREEN))
             updateCurrentDirFiles()
